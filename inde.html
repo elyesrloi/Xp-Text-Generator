@@ -1,0 +1,743 @@
+```html
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Générateur Vidéo XP Sans Fond (Style Fortnite)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Police condensée italique avec graisses fines à moyennes fidèle au HUD Fortnite -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b0f19;
+      color: #f8fafc;
+    }
+
+    /* Motif damier pour visualiser la transparence (sans fond) */
+    .checkerboard {
+      background-color: #161b28;
+      background-image: 
+        linear-gradient(45deg, #21283b 25%, transparent 25%), 
+        linear-gradient(-45deg, #21283b 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #21283b 75%), 
+        linear-gradient(-45deg, transparent 75%, #21283b 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0px;
+    }
+
+    /* Fond gris ciel type jeu pour tester la lisibilité blanc + contour violet */
+    .game-bg-preview {
+      background: linear-gradient(135deg, #64748b 0%, #94a3b8 45%, #475569 100%);
+    }
+
+    /* Curseur personnalisé */
+    input[type="range"] {
+      accent-color: #9333ea;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+  <!-- En-tête -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur-md sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-400 to-purple-700 flex items-center justify-center shadow-lg shadow-purple-500/30 font-black italic text-white text-lg">
+          XP
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Générateur Vidéo XP Sans Fond</h1>
+          <p class="text-xs text-slate-400">Export vidéo WebM avec transparence Alpha (CapCut, Premiere, DaVinci, OBS)</p>
+        </div>
+      </div>
+      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-purple-500/10 text-purple-300 border border-purple-500/20">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        Fond 100% Transparent
+      </span>
+    </div>
+  </header>
+
+  <!-- Contenu principal -->
+  <main class="max-w-6xl w-full mx-auto px-4 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- Panneau de prévisualisation (Gauche / Haut sur mobile) -->
+    <div class="lg:col-span-7 flex flex-col gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Aperçu :
+            </span>
+            <button id="toggleBgBtn" type="button" class="text-xs bg-slate-800 hover:bg-slate-700 text-purple-300 border border-slate-700 px-2.5 py-1 rounded-lg transition cursor-pointer">
+              Fond : Damier transparent
+            </button>
+          </div>
+          <span id="resolutionBadge" class="text-xs bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg font-mono">
+            1280 × 720 px • 60 FPS
+          </span>
+        </div>
+
+        <!-- Conteneur Canvas avec damier de transparence (n'affecte jamais l'export) -->
+        <div id="previewContainer" class="relative w-full aspect-video rounded-xl overflow-hidden checkerboard border border-slate-700/80 shadow-inner flex items-center justify-center">
+          <canvas id="xpCanvas" class="w-full h-full object-contain"></canvas>
+
+          <!-- Badge d'enregistrement en cours -->
+          <div id="recordingOverlay" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center z-10">
+            <div class="w-12 h-12 rounded-full border-4 border-purple-500/30 border-t-purple-500 animate-spin mb-3"></div>
+            <p class="text-base font-bold text-white mb-1">Génération de la vidéo sans fond...</p>
+            <p class="text-xs text-slate-300 mb-3">Ne quittez pas cet onglet pendant le rendu temps réel</p>
+            <div class="w-64 max-w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+              <div id="progressBar" class="bg-gradient-to-r from-purple-400 to-fuchsia-500 h-full w-0 transition-all duration-75"></div>
+            </div>
+            <span id="progressText" class="text-xs font-mono text-purple-300 mt-1.5">0%</span>
+          </div>
+        </div>
+
+        <!-- Boutons d'action principaux -->
+        <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button id="previewBtn" type="button" class="w-full py-3.5 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.99] text-white font-semibold text-sm transition flex items-center justify-center gap-2 border border-slate-700 shadow-sm cursor-pointer">
+            <svg class="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            Rejouer l'animation
+          </button>
+
+          <button id="exportBtn" type="button" class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 active:scale-[0.99] text-white font-bold text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-purple-600/30 cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            </svg>
+            Télécharger la vidéo (sans fond)
+          </button>
+        </div>
+
+        <!-- Boîte de message / statut -->
+        <div id="statusBox" class="hidden mt-3 p-3 rounded-xl text-xs flex items-start gap-2.5 border"></div>
+      </div>
+
+      <!-- Astuce montage vidéo -->
+      <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-4 text-xs text-slate-400 leading-relaxed">
+        <strong class="text-slate-200 block mb-1">💡 Comment utiliser la vidéo sans fond dans votre montage ?</strong>
+        Le fichier téléchargé est au format <code class="text-purple-300 bg-slate-800 px-1.5 py-0.5 rounded">.webm (VP9 Alpha)</code>. Glissez-le simplement sur la piste au-dessus de votre gameplay dans <strong>CapCut, Premiere Pro, DaVinci Resolve, Sony Vegas ou OBS</strong> : le fond est automatiquement transparent sans aucun fond vert à détourer !
+      </div>
+    </div>
+
+    <!-- Panneau de réglages (Droite / Bas sur mobile) -->
+    <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-5">
+      <h2 class="text-base font-bold text-white border-b border-slate-800 pb-3">Paramètres du compteur</h2>
+
+      <!-- Chiffre de départ et de fin -->
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="startNum" class="block text-xs font-medium text-slate-300 mb-1.5">Chiffre de départ</label>
+          <input type="number" id="startNum" value="0" min="0" max="999999999"
+            class="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl px-3.5 py-2.5 text-white font-bold text-base outline-none transition">
+        </div>
+        <div>
+          <label for="endNum" class="block text-xs font-medium text-slate-300 mb-1.5">Chiffre de fin</label>
+          <input type="number" id="endNum" value="27947" min="0" max="999999999"
+            class="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl px-3.5 py-2.5 text-white font-bold text-base outline-none transition">
+        </div>
+      </div>
+
+      <!-- Choix du texte fixe ("+   Exp" ou "+   XP") -->
+      <div>
+        <div class="flex justify-between items-center mb-1.5">
+          <label for="suffixInput" class="text-xs font-medium text-slate-300">Texte fixe à droite (ne grossit pas)</label>
+          <div class="flex gap-1.5">
+            <button type="button" data-suffix="Exp" class="suffix-preset px-2.5 py-0.5 rounded-md text-xs font-bold bg-purple-600/30 border border-purple-500 text-purple-200 cursor-pointer">
+              Exp
+            </button>
+            <button type="button" data-suffix="XP" class="suffix-preset px-2.5 py-0.5 rounded-md text-xs font-bold bg-slate-800 border border-slate-700 text-slate-300 hover:border-slate-600 cursor-pointer">
+              XP
+            </button>
+          </div>
+        </div>
+        <input type="text" id="suffixInput" value="Exp" maxlength="12"
+          class="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-xl px-3.5 py-2 text-white font-bold text-sm outline-none transition">
+      </div>
+
+      <!-- Durée de l'animation et rythme de changement -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <label for="durationRange" class="text-xs font-medium text-slate-300">Durée totale</label>
+            <span id="durationVal" class="text-xs font-bold text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded-md">2.5 s</span>
+          </div>
+          <input type="range" id="durationRange" min="0.8" max="10" step="0.1" value="2.5" class="w-full cursor-pointer">
+        </div>
+
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <label for="stepSpeedRange" class="text-xs font-medium text-slate-300">Rythme des rebonds</label>
+            <span id="stepSpeedVal" class="text-xs font-bold text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded-md">18 / s</span>
+          </div>
+          <input type="range" id="stepSpeedRange" min="5" max="45" step="1" value="18" class="w-full cursor-pointer">
+        </div>
+      </div>
+
+      <!-- Intensité du grossissement (Pop/Pulse) des chiffres -->
+      <div>
+        <div class="flex justify-between items-center mb-1.5">
+          <label for="pulseRange" class="text-xs font-medium text-slate-300">Grossissement des chiffres (effet pop)</label>
+          <span id="pulseVal" class="text-xs font-bold text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded-md">1.28x</span>
+        </div>
+        <input type="range" id="pulseRange" min="1.05" max="1.6" step="0.01" value="1.28" class="w-full cursor-pointer">
+      </div>
+
+      <!-- Taille de la police, Épaisseur du texte (Graisse) & Contour violet fin -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <label for="sizeRange" class="text-xs font-medium text-slate-300">Taille</label>
+            <span id="sizeVal" class="text-xs font-bold text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded-md">135 px</span>
+          </div>
+          <input type="range" id="sizeRange" min="70" max="200" step="5" value="135" class="w-full cursor-pointer">
+        </div>
+
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <label for="weightSelect" class="text-xs font-medium text-slate-300">Graisse (Finesse)</label>
+          </div>
+          <select id="weightSelect" class="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white outline-none cursor-pointer">
+            <option value="400">Fin (400)</option>
+            <option value="500" selected>Moyen (500)</option>
+            <option value="600">Semi-gras (600)</option>
+            <option value="700">Gras (700)</option>
+          </select>
+        </div>
+
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <label for="strokeRange" class="text-xs font-medium text-slate-300">Contour violet</label>
+            <span id="strokeVal" class="text-xs font-bold text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded-md">5 px</span>
+          </div>
+          <input type="range" id="strokeRange" min="1" max="14" step="0.5" value="5" class="w-full cursor-pointer">
+        </div>
+      </div>
+
+      <!-- Couleurs (Blanc intérieur + Contour Violet par défaut comme l'image) & Résolution -->
+      <div class="grid grid-cols-2 gap-3 pt-1 border-t border-slate-800/80">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Couleurs (Texte / Contour)</label>
+          <div class="flex items-center gap-2">
+            <label class="flex items-center gap-1.5 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 cursor-pointer flex-1">
+              <input type="color" id="fillColorInput" value="#FFFFFF" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0">
+              <span class="text-xs font-semibold text-slate-200">Texte</span>
+            </label>
+            <label class="flex items-center gap-1.5 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 cursor-pointer flex-1">
+              <input type="color" id="strokeColorInput" value="#9333EA" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0">
+              <span class="text-xs font-semibold text-purple-300">Contour</span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label for="resSelect" class="block text-xs font-medium text-slate-300 mb-1.5">Qualité Export Vidéo</label>
+          <select id="resSelect" class="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-xl px-3 py-2 text-xs font-semibold text-white outline-none cursor-pointer">
+            <option value="1280x720">HD 720p (1280×720) • 60 FPS</option>
+            <option value="1920x1080">Full HD 1080p (1920×1080) • 60 FPS</option>
+          </select>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="text-center text-xs text-slate-500 py-4 border-t border-slate-900">
+    Rendu 100% local dans votre navigateur • Aucune donnée envoyée sur un serveur
+  </footer>
+
+  <script>
+    /**
+     * Générateur Vidéo XP Sans Fond (Alpha Transparency WebM)
+     * Style fidèle à l'image Fortnite :
+     * - Intérieur du texte BLANC pur (#FFFFFF)
+     * - Contour VIOLET vif (#9333EA) bien épais + légère lueur violette externe
+     * - Signe "+" à gauche et texte "Exp" (ou "XP") à droite STRICTEMENT FIXES (ne grossissent jamais)
+     * - Seuls les chiffres au centre grossissent et diminuent à chaque changement
+     */
+
+    const canvas = document.getElementById('xpCanvas');
+    // alpha: true est indispensable pour conserver la transparence dans captureStream()
+    const ctx = canvas.getContext('2d', { alpha: true });
+
+    // Dimensions configurables du canvas transparent
+    let canvasWidth = 1280;
+    let canvasHeight = 720;
+    canvas.width = canvasWidth;
+    canvas.height = canvasHeight;
+
+    // Éléments DOM
+    const startNumInput = document.getElementById('startNum');
+    const endNumInput = document.getElementById('endNum');
+    const suffixInput = document.getElementById('suffixInput');
+    const durationRange = document.getElementById('durationRange');
+    const durationVal = document.getElementById('durationVal');
+    const stepSpeedRange = document.getElementById('stepSpeedRange');
+    const stepSpeedVal = document.getElementById('stepSpeedVal');
+    const pulseRange = document.getElementById('pulseRange');
+    const pulseVal = document.getElementById('pulseVal');
+    const sizeRange = document.getElementById('sizeRange');
+    const sizeVal = document.getElementById('sizeVal');
+    const weightSelect = document.getElementById('weightSelect');
+    const strokeRange = document.getElementById('strokeRange');
+    const strokeVal = document.getElementById('strokeVal');
+    const fillColorInput = document.getElementById('fillColorInput');
+    const strokeColorInput = document.getElementById('strokeColorInput');
+    const resSelect = document.getElementById('resSelect');
+    const resolutionBadge = document.getElementById('resolutionBadge');
+    const previewContainer = document.getElementById('previewContainer');
+    const toggleBgBtn = document.getElementById('toggleBgBtn');
+    const previewBtn = document.getElementById('previewBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const recordingOverlay = document.getElementById('recordingOverlay');
+    const progressBar = document.getElementById('progressBar');
+    const progressText = document.getElementById('progressText');
+    const statusBox = document.getElementById('statusBox');
+    // État de configuration (fidèle à l'image : texte fin, Blanc intérieur, Contour violet fin, "+    Exp")
+    const state = {
+      startNum: 0,
+      endNum: 27947,
+      suffix: 'Exp',
+      duration: 3.0,
+      stepsPerSecond: 18, // Nombre de changements/rebonds visibles par seconde
+      maxPulseScale: 1.28,
+      fontSize: 135,
+      fontWeight: '500',
+      strokeWidth: 5,
+      fillColor: '#FFFFFF',
+      strokeColor: '#9333EA'
+    };
+
+    // Variables d'animation
+    let animFrameId = null;
+    let isRecording = false;
+    let lastChangedNumber = state.endNum;
+    let lastChangeTimestamp = 0;
+
+    /**
+     * Formate un nombre avec des espaces pour les milliers (ex: 27947 -> "27 947")
+     */
+    function formatNumberWithSpaces(num) {
+      const rounded = Math.round(num);
+      return rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    }
+
+    /**
+     * Affiche un message d'information ou d'erreur dans l'interface (sans alert())
+     */
+    function showMessage(text, type = 'info') {
+      statusBox.classList.remove('hidden', 'bg-emerald-950/60', 'border-emerald-700', 'text-emerald-200', 'bg-red-950/60', 'border-red-700', 'text-red-200', 'bg-slate-800', 'border-slate-700', 'text-slate-200');
+      if (type === 'success') {
+        statusBox.classList.add('bg-emerald-950/60', 'border-emerald-700', 'text-emerald-200');
+      } else if (type === 'error') {
+        statusBox.classList.add('bg-red-950/60', 'border-red-700', 'text-red-200');
+      } else {
+        statusBox.classList.add('bg-slate-800', 'border-slate-700', 'text-slate-200');
+      }
+      statusBox.innerHTML = text;
+    }
+
+    /**
+     * Dessine une frame sur le canvas 100% transparent.
+     * - "+" et "Exp" (ou "XP") sont dessinés en BLANC avec CONTOUR VIOLET à échelle fixe 1.0 (ne grossissent jamais).
+     * - Seul le nombre au centre subit le grossissement/diminution (numberScale) à chaque changement.
+     */
+    function renderFrame(numValue, numberScale) {
+      // 1. Effacer intégralement le canvas en gardant la transparence (alpha = 0)
+      ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+      // Facteur d'échelle si l'utilisateur passe en 1080p
+      const resFactor = canvasWidth / 1280;
+      const baseFontSize = Math.round(state.fontSize * resFactor);
+      // Sur l'image Fortnite, le suffixe ("XP" / "Exp") est légèrement plus compact en hauteur (~76%)
+      const suffixFontSize = Math.round(baseFontSize * 0.76);
+      // Contour violet fin et net proportionnel à la résolution
+      const baseStroke = Math.max(1.5, state.strokeWidth * resFactor);
+      const suffixStroke = Math.max(1.2, baseStroke * 0.85);
+
+      const fontFamily = "'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif";
+      const mainFont = `italic ${state.fontWeight} ${baseFontSize}px ${fontFamily}`;
+      const suffixFont = `italic ${state.fontWeight} ${suffixFontSize}px ${fontFamily}`;
+
+      ctx.save();
+      ctx.globalAlpha = 1;
+      ctx.textBaseline = 'middle';
+
+      const plusText = '+';
+      const formattedCurrent = formatNumberWithSpaces(numValue);
+      const formattedMax = formatNumberWithSpaces(Math.max(Math.abs(state.startNum), Math.abs(state.endNum)));
+      const suffixText = state.suffix.trim();
+
+      // Mesure de "+" et du nombre avec la police principale
+      ctx.font = mainFont;
+      const plusWidth = ctx.measureText(plusText).width;
+      const maxNumberWidth = Math.max(ctx.measureText(formattedMax).width, ctx.measureText(formattedCurrent).width);
+
+      // Mesure du suffixe ("Exp" / "XP") avec sa police dédiée
+      ctx.font = suffixFont;
+      const suffixWidth = suffixText ? ctx.measureText(suffixText).width : 0;
+
+      // Espacement généreux autour des chiffres (comme "+       Exp") pour que le zoom des chiffres ne touche pas "+" ni "Exp"
+      const gapLeft = baseFontSize * 0.24;
+      const gapRight = suffixText ? baseFontSize * 0.22 : 0;
+
+      const totalWidth = plusWidth + gapLeft + maxNumberWidth + gapRight + suffixWidth;
+      const startX = (canvasWidth - totalWidth) / 2;
+      const centerY = canvasHeight / 2;
+
+      /**
+       * Fonction de rendu fidèle à l'image :
+       * Contour violet épais dessiné EN PREMIER (strokeText), puis remplissage blanc pur EN SECOND (fillText)
+       * pour que le contour reste 100% à l'extérieur des lettres.
+       */
+      function drawFortniteText(text, x, y, align, fontStr, strokeW, scale = 1.0) {
+        if (!text) return;
+        ctx.save();
+        ctx.translate(x, y);
+        if (scale !== 1.0) {
+          ctx.scale(scale, scale);
+        }
+
+        ctx.font = fontStr;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.miterLimit = 2;
+
+        // Étape 1 : Contour violet fin et net + légère lueur violette externe discrète
+        ctx.shadowColor = state.strokeColor;
+        ctx.shadowBlur = Math.max(2, strokeW * 0.85);
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.lineWidth = strokeW;
+        ctx.strokeStyle = state.strokeColor;
+        ctx.strokeText(text, 0, 0);
+
+        // Deuxième passe de contour sans flou pour une bordure violette bien précise
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.strokeText(text, 0, 0);
+
+        // Étape 2 : Intérieur du texte BLANC pur (#FFFFFF) fin et lisible par-dessus le contour
+        ctx.fillStyle = state.fillColor;
+        ctx.fillText(text, 0, 0);
+
+        ctx.restore();
+      }
+
+      // 1. Dessin du "+" FIXE à gauche (ne grossit pas, scale = 1.0)
+      drawFortniteText(plusText, startX, centerY, 'left', mainFont, baseStroke, 1.0);
+
+      // 2. Dessin du CHIFFRE ANIMÉ au centre (grossit et diminue à chaque changement)
+      const numberCenterX = startX + plusWidth + gapLeft + (maxNumberWidth / 2);
+      drawFortniteText(formattedCurrent, numberCenterX, centerY, 'center', mainFont, baseStroke, numberScale);
+
+      // 3. Dessin du texte "Exp" (ou "XP") FIXE à droite (ne grossit pas, scale = 1.0)
+      // Légèrement aligné vers le bas de la ligne de base comme "XP" sur la capture d'écran
+      const suffixStartX = startX + plusWidth + gapLeft + maxNumberWidth + gapRight;
+      const suffixOffsetY = centerY + (baseFontSize - suffixFontSize) * 0.22;
+      drawFortniteText(suffixText, suffixStartX, suffixOffsetY, 'left', suffixFont, suffixStroke, 1.0);
+
+      ctx.restore();
+    }
+
+    /**
+     * Calcule l'échelle de pulsation d'un chiffre qui vient de changer (grossit vite puis redescend)
+     */
+    function computePulseScale(elapsedSinceChangeMs, stepIntervalMs) {
+      const pulseDurationMs = Math.min(180, Math.max(85, stepIntervalMs * 1.15));
+      if (elapsedSinceChangeMs < 0 || elapsedSinceChangeMs >= pulseDurationMs) {
+        return 1.0;
+      }
+      // Courbe en cloche fluide : grossit rapidement puis revient à 1.0
+      const t = elapsedSinceChangeMs / pulseDurationMs;
+      const wave = Math.sin(t * Math.PI);
+      return 1.0 + (state.maxPulseScale - 1.0) * wave;
+    }
+
+    /**
+     * Lance la lecture de l'animation sur le canvas
+     * @param {Function|null} onComplete Callback appelé à la fin de l'animation
+     */
+    function playAnimation(onComplete = null) {
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+      }
+
+      const startVal = Number(startNumInput.value) || 0;
+      const endVal = Number(endNumInput.value) || 0;
+      state.startNum = startVal;
+      state.endNum = endVal;
+
+      const durationMs = state.duration * 1000;
+      const holdStartMs = 150;
+      const holdEndMs = 450;
+      const totalDurationMs = holdStartMs + durationMs + holdEndMs;
+
+      // Intervalle entre chaque palier de chiffre pour que chaque grossissement/diminution soit bien visible
+      const totalSteps = Math.max(1, Math.round(state.duration * state.stepsPerSecond));
+      const stepIntervalMs = durationMs / totalSteps;
+
+      const startTime = performance.now();
+      lastChangedNumber = startVal;
+      lastChangeTimestamp = -9999;
+
+      function step(now) {
+        const elapsed = now - startTime;
+
+        if (isRecording) {
+          const pct = Math.min(100, Math.round((elapsed / totalDurationMs) * 100));
+          progressBar.style.width = `${pct}%`;
+          progressText.textContent = `${pct}%`;
+        }
+
+        let currentVal = startVal;
+        if (elapsed <= holdStartMs) {
+          currentVal = startVal;
+        } else if (elapsed >= holdStartMs + durationMs) {
+          currentVal = endVal;
+        } else {
+          // Quantification par paliers réguliers pour un rythme net de changements et pulsations
+          const activeElapsed = elapsed - holdStartMs;
+          const currentStepIndex = Math.min(totalSteps, Math.floor(activeElapsed / stepIntervalMs) + 1);
+          const rawProgress = currentStepIndex / totalSteps;
+          // Légère décélération sur la fin comme le compteur XP Fortnite
+          const eased = 1 - Math.pow(1 - rawProgress, 1.85);
+          currentVal = Math.round(startVal + (endVal - startVal) * eased);
+        }
+
+        // À chaque changement de valeur, déclenche le grossissement/diminution du chiffre
+        if (currentVal !== lastChangedNumber) {
+          lastChangedNumber = currentVal;
+          lastChangeTimestamp = now;
+        }
+
+        const scale = computePulseScale(now - lastChangeTimestamp, stepIntervalMs);
+        renderFrame(currentVal, scale);
+
+        if (elapsed < totalDurationMs) {
+          animFrameId = requestAnimationFrame(step);
+        } else {
+          // Image finale nette à échelle 1.0
+          renderFrame(endVal, 1.0);
+          animFrameId = null;
+          if (typeof onComplete === 'function') {
+            onComplete();
+          }
+        }
+      }
+
+      animFrameId = requestAnimationFrame(step);
+    }
+
+    /**
+     * Enregistre le canvas transparent via MediaRecorder (WebM VP9/VP8 avec canal Alpha)
+     * et déclenche le téléchargement automatique du fichier vidéo sans fond.
+     */
+    async function exportTransparentVideo() {
+      if (isRecording) return;
+
+      if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
+        showMessage('Votre navigateur ne supporte pas l’export vidéo direct. Essayez avec Google Chrome, Edge ou Firefox.', 'error');
+        return;
+      }
+
+      const mimeTypes = [
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm'
+      ];
+      const selectedMime = mimeTypes.find(type => MediaRecorder.isTypeSupported(type));
+
+      if (!selectedMime) {
+        showMessage('Aucun codec vidéo WebM transparent n’est supporté sur ce navigateur.', 'error');
+        return;
+      }
+
+      try {
+        isRecording = true;
+        exportBtn.disabled = true;
+        previewBtn.disabled = true;
+        recordingOverlay.classList.remove('hidden');
+        progressBar.style.width = '0%';
+        progressText.textContent = '0%';
+
+        // Capture du flux vidéo à 60 images par seconde avec transparence Alpha
+        const stream = canvas.captureStream(60);
+        const recorder = new MediaRecorder(stream, {
+          mimeType: selectedMime,
+          videoBitsPerSecond: 10000000 // 10 Mbps pour des contours violets ultra nets
+        });
+
+        const chunks = [];
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) {
+            chunks.push(e.data);
+          }
+        };
+
+        recorder.onstop = () => {
+          const blob = new Blob(chunks, { type: selectedMime });
+          const url = URL.createObjectURL(blob);
+
+          const a = document.createElement('a');
+          a.style.display = 'none';
+          a.href = url;
+          const cleanSuffix = (state.suffix.trim() || 'xp').toLowerCase().replace(/[^a-z0-9]/g, '');
+          a.download = `compteur_${cleanSuffix}_${state.startNum}_a_${state.endNum}_sans_fond.webm`;
+          document.body.appendChild(a);
+          a.click();
+
+          setTimeout(() => {
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+          }, 1000);
+
+          isRecording = false;
+          exportBtn.disabled = false;
+          previewBtn.disabled = false;
+          recordingOverlay.classList.add('hidden');
+
+          showMessage(
+            `✅ <strong>Vidéo sans fond téléchargée !</strong> (${(blob.size / 1024).toFixed(0)} Ko) — Glissez ce fichier <code>.webm</code> au-dessus de votre vidéo dans CapCut, Premiere Pro, DaVinci Resolve ou OBS : le fond est 100% transparent.`,
+            'success'
+          );
+        };
+
+        recorder.start();
+
+        playAnimation(() => {
+          setTimeout(() => {
+            if (recorder.state !== 'inactive') {
+              recorder.stop();
+            }
+          }, 120);
+        });
+
+      } catch (err) {
+        console.error(err);
+        isRecording = false;
+        exportBtn.disabled = false;
+        previewBtn.disabled = false;
+        recordingOverlay.classList.add('hidden');
+        showMessage(`Erreur lors de la création de la vidéo : ${err.message}`, 'error');
+      }
+    }
+
+    // Basculer le fond d'aperçu (Damier transparent vs Fond gris type jeu)
+    let isGameBgPreview = false;
+    toggleBgBtn.addEventListener('click', () => {
+      isGameBgPreview = !isGameBgPreview;
+      if (isGameBgPreview) {
+        previewContainer.classList.remove('checkerboard');
+        previewContainer.classList.add('game-bg-preview');
+        toggleBgBtn.textContent = 'Fond : Aperçu jeu (export reste transparent)';
+      } else {
+        previewContainer.classList.remove('game-bg-preview');
+        previewContainer.classList.add('checkerboard');
+        toggleBgBtn.textContent = 'Fond : Damier transparent';
+      }
+    });
+
+    // Écouteurs des paramètres
+    durationRange.addEventListener('input', (e) => {
+      state.duration = parseFloat(e.target.value);
+      durationVal.textContent = `${state.duration.toFixed(1)} s`;
+    });
+
+    stepSpeedRange.addEventListener('input', (e) => {
+      state.stepsPerSecond = parseInt(e.target.value, 10);
+      stepSpeedVal.textContent = `${state.stepsPerSecond} / s`;
+    });
+
+    pulseRange.addEventListener('input', (e) => {
+      state.maxPulseScale = parseFloat(e.target.value);
+      pulseVal.textContent = `${state.maxPulseScale.toFixed(2)}x`;
+      if (!animFrameId) renderFrame(Number(endNumInput.value) || 0, 1.0);
+    });
+
+    sizeRange.addEventListener('input', (e) => {
+      state.fontSize = parseInt(e.target.value, 10);
+      sizeVal.textContent = `${state.fontSize} px`;
+      if (!animFrameId) renderFrame(Number(endNumInput.value) || 0, 1.0);
+    });
+
+    weightSelect.addEventListener('change', (e) => {
+      state.fontWeight = e.target.value;
+      if (!animFrameId) renderFrame(Number(endNumInput.value) || 0, 1.0);
+    });
+
+    strokeRange.addEventListener('input', (e) => {
+      state.strokeWidth = parseFloat(e.target.value);
+      strokeVal.textContent = `${state.strokeWidth} px`;
+      if (!animFrameId) renderFrame(Number(endNumInput.value) || 0, 1.0);
+    });
+
+    fillColorInput.addEventListener('input', (e) => {
+      state.fillColor = e.target.value;
+      if (!animFrameId) renderFrame(Number(endNumInput.value) || 0, 1.0);
+    });
+
+    strokeColorInput.addEventListener('input', (e) => {
+      state.strokeColor = e.target.value;
+      if (!animFrameId) renderFrame(Number(endNumInput.value) || 0, 1.0);
+    });
+
+    suffixInput.addEventListener('input', (e) => {
+      state.suffix = e.target.value;
+      if (!animFrameId) renderFrame(Number(endNumInput.value) || 0, 1.0);
+    });
+
+    document.querySelectorAll('.suffix-preset').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.suffix = btn.dataset.suffix;
+        suffixInput.value = state.suffix;
+        playAnimation();
+      });
+    });
+
+    resSelect.addEventListener('change', (e) => {
+      const [w, h] = e.target.value.split('x').map(Number);
+      canvasWidth = w;
+      canvasHeight = h;
+      canvas.width = canvasWidth;
+      canvas.height = canvasHeight;
+      resolutionBadge.textContent = `${w} × ${h} px • 60 FPS`;
+      if (!animFrameId) renderFrame(Number(endNumInput.value) || 0, 1.0);
+    });
+
+    startNumInput.addEventListener('input', () => {
+      state.startNum = Number(startNumInput.value) || 0;
+    });
+
+    endNumInput.addEventListener('input', () => {
+      state.endNum = Number(endNumInput.value) || 0;
+      if (!animFrameId) renderFrame(state.endNum, 1.0);
+    });
+
+    previewBtn.addEventListener('click', () => playAnimation());
+    exportBtn.addEventListener('click', () => exportTransparentVideo());
+
+    // Affichage immédiat dès le chargement du script (sans attendre Google Fonts)
+    renderFrame(state.endNum, 1.0);
+    playAnimation();
+
+    // Redessiner proprement dès que la police Barlow Condensed est chargée
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (!animFrameId) {
+          renderFrame(Number(endNumInput.value) || state.endNum, 1.0);
+        }
+      }).catch(() => {});
+    }
+  </script>
+</body>
+</html>
+```
